@@ -1,0 +1,523 @@
+{
+  "name": "lead-generation-follow-up.json",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_SERPER_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"site:instagram.com restaurants {{ $json.city }}\",\n  \"gl\": \"ng\",\n  \"hl\": \"en\",\n  \"num\": 10\n}",
+        "options": {}
+      },
+      "id": "2201709f-3544-4537-a0fa-0ec3bc4fb47d",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "=organic",
+        "options": {}
+      },
+      "id": "72734d16-988e-488c-8237-006716ab8647",
+      "name": "Split Out",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        64,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const kept = [];\nfor (const item of $input.all()) {\n  const link = String(item.json.link || \"\").toLowerCase();\n  if (!link.includes(\"instagram.com\")) continue;\n  if (link.includes(\"/p/\")) continue;\n  if (link.includes(\"/reel/\")) continue;\n  if (link.includes(\"/reels/\")) continue;\n  if (link.includes(\"google.com\")) continue;\n  if (link.includes(\"/explore/\")) continue;\n  kept.push(item);\n}\nreturn kept;"
+      },
+      "id": "63c46cc7-8aa2-4d6b-886b-f7d660fca34d",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0c1823f5-d446-4291-92ac-1ded3be971ca",
+              "name": "=Business_Name",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "d0625bec-0899-4820-8478-56b9dcd7cd24",
+              "name": "Instagram",
+              "value": "={{ $json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "654f1eca-2e9d-422b-9931-1786c6bc2be1",
+              "name": "Business_Description",
+              "value": "={{ $json.snippet }}",
+              "type": "string"
+            },
+            {
+              "id": "79be0892-663c-47f0-8547-e3a6bdfa057b",
+              "name": "=Business_Category",
+              "value": "=Restaurant",
+              "type": "string"
+            },
+            {
+              "id": "c3fa866e-68cb-4f93-8902-2e1897932c1b",
+              "name": "=Location",
+              "value": "Nigeria",
+              "type": "string"
+            },
+            {
+              "id": "0e9edc1a-af08-496e-b4e0-ded767e3e368",
+              "name": "=Outreach_Status",
+              "value": "New",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "71313c46-758f-4baf-807c-b0a1a8fcf72c",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        512,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "=Content-Type",
+              "value": "=application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are an assistant for SeamlessOps AI. Analyse this Nigerian business and return ONLY valid JSON, no extra text. Business Name: {{ $json.Business_Name }}, Category: {{ $json.Business_Category }}, Location: {{ $json.Location }}, Description: {{ $json.Business_Description }}, Instagram: {{ $json.Instagram }}. Return JSON with these keys: Business_Needs, AI_Opportunity, Personalized_Message. Business_Needs = 1 short sentence on what they need. AI_Opportunity = 1 short sentence on how WhatsApp/Instagram chatbot automation can help them. Personalized_Message = 2-3 sentences, friendly, professional, mentions their business name and category, ends with a simple question to book a free demo.\"\n    }]\n  }]\n}",
+        "options": {}
+      },
+      "id": "42742169-442a-402b-b014-f49774b1c654",
+      "name": "HTTP Request1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        -32
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const originals = $('Edit Fields').all();\nconst results = [];\n\nfor (let i = 0; i < $input.all().length; i++) {\n  const geminiItem = $input.all()[i];\n  const original = originals[i] ? originals[i].json : {};\n  \n  let text = \"\";\n  try {\n    text = geminiItem.json.candidates[0].content.parts[0].text;\n  } catch (e) { text = \"\"; }\n  \n  // Clean: find the FIRST { to LAST } — ignore any extra text around it\n  const start = text.indexOf(\"{\");\n  const end = text.lastIndexOf(\"}\");\n  if (start !== -1 && end !== -1 && end > start) {\n    text = text.slice(start, end + 1);\n  }\n  text = text.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n  \n  let parsed = {};\n  try {\n    parsed = JSON.parse(text);\n  } catch (e) {\n    // If it still fails, try to pull fields with regex\n    const get = (key) => {\n      const m = text.match(new RegExp('\"' + key + '\"\\\\s*:\\\\s*\"([^\"]*)\"', 's'));\n      return m ? m[1] : \"\";\n    };\n    parsed = {\n      Business_Needs: get(\"Business_Needs\"),\n      AI_Opportunity: get(\"AI_Opportunity\"),\n      Personalized_Message: get(\"Personalized_Message\") || text\n    };\n  }\n  \n  results.push({\n    json: {\n      Business_Name: original.Business_Name,\n      Business_Category: original.Business_Category,\n      Instagram: original.Instagram,\n      Business_Description: original.Business_Description,\n      Location: original.Location,\n      Outreach_Status: original.Outreach_Status,\n      Business_Needs: parsed.Business_Needs || \"\",\n      AI_Opportunity: parsed.AI_Opportunity || \"\",\n      Personalized_Message: parsed.Personalized_Message || \"\"\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "cf76ef2e-ac83-4ca6-a993-580e60e45cc7",
+      "name": "Code in JavaScript1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jcn2AdM0zN7I5K6PhJxygz4YysWBYFEfj6RgQrrFR8Y/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Location": "={{ $json.Location }}",
+            "Instagram": "= {{ $json.Instagram }}",
+            "Email": "=",
+            "Date_Added": "= {{ $now.format('yyyy-MM-dd') }}",
+            "Business_Name": "= {{ $json.Business_Name }}",
+            "Business_Category": "={{ $json.Business_Category }}",
+            "Business_Need": "= {{ $json.Business_Needs }}",
+            "AI_Opportunity": "= {{ $json.AI_Opportunity }}",
+            "Personalized_Message": "= {{ $json.Personalized_Message }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Lead_ID",
+              "displayName": "Lead_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business_Name",
+              "displayName": "Business_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business_Category",
+              "displayName": "Business_Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Instagram",
+              "displayName": "Instagram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business_Need",
+              "displayName": "Business_Need",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI_Opportunity",
+              "displayName": "AI_Opportunity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Personalized_Message",
+              "displayName": "Personalized_Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Outreach_Status",
+              "displayName": "Outreach_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Response",
+              "displayName": "Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Follow_up_Date",
+              "displayName": "Follow_up_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date_Added",
+              "displayName": "Date_Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a502a236-dee4-4dc2-9e8f-8f4430da9661",
+      "name": "Append row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1408,
+        -32
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DSwsvqdFKtCP3dC8",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { city: \"Lagos\" } },\n  { json: { city: \"Benin City\" } },\n  { json: { city: \"Port Harcourt\" } },\n  { json: { city: \"Abuja\" } },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -384,
+        -32
+      ],
+      "id": "236c34aa-7547-4e26-bf9f-d7c96a81cb99",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -608,
+        -32
+      ],
+      "id": "e283f0aa-877e-4d2a-8add-59f44b491785",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        -32
+      ],
+      "id": "7a52ff44-6880-4322-9ee0-b1bde2f38d20",
+      "name": "Wait",
+      "webhookId": "4ff92a49-0314-4289-b1c5-5a72eb9854d1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ea8cea4b-a379-485b-958f-3d4632391ef6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7fc8abca9501f06369b01b3b596b344709f272a0871a2b73cec86f0c770a2861"
+  },
+  "nodeGroups": [],
+  "id": "RsRTg1uLKuw0adpr",
+  "tags": []
+}

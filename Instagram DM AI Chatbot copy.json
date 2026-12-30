@@ -1,0 +1,309 @@
+{
+  "name": "Instagram DM AI Chatbot copy",
+  "nodes": [
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "path": "460bb934-22ba-4be1-acc1-d6f3e6827bd6",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1da37370-c7ab-4618-a1a2-36f9769ac9c9",
+      "name": "Instagram Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        160
+      ],
+      "webhookId": "460bb934-22ba-4be1-acc1-d6f3e6827bd6"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query[\"hub.challenge\"] }}",
+        "options": {}
+      },
+      "id": "568243b7-cd08-40ef-8167-ee1295e6f21e",
+      "name": "Respond Verification",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "EVENT_RECEIVED",
+        "options": {}
+      },
+      "id": "b62492f9-2c35-4a0e-9568-38e6d060b393",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body?.entry?.[0]?.messaging?.[0]?.message?.text ?? \"\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "35315177-044d-41b7-beb0-869adf3e77fe"
+            },
+            {
+              "leftValue": "={{ $json.body?.entry?.[0]?.messaging?.[0]?.message?.is_echo === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "0ab5e329-d203-4b75-8487-78cc574d5054"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "77aec9e0-7be6-49d2-ad41-e9f70f962a1d",
+      "name": "Is Real User Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "senderId",
+              "type": "string",
+              "value": "={{ $json.body.entry[0].messaging[0].sender.id }}"
+            },
+            {
+              "id": "a2",
+              "name": "text",
+              "type": "string",
+              "value": "={{ $json.body.entry[0].messaging[0].message.text }}"
+            },
+            {
+              "id": "a3",
+              "name": "pageId",
+              "type": "string",
+              "value": "={{ $json.body.entry[0].messaging[0].recipient.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "db783193-e736-4e67-8702-90f7c3b6f188",
+      "name": "Extract Message Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "You are a friendly, professional customer support assistant for SeamlessOps AI. We help businesses with automation, AI chatbots, and workflow setup. Answer questions, ask for their business name and what they need, explain pricing only if asked, and always be helpful and short. Never claim to be human. If you don't know, say you'll connect them to a human."
+        }
+      },
+      "id": "ec749e5d-323a-4009-b7c6-7fe9968344ee",
+      "name": "SeamlessOps Support Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        896,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "3c718b3e-ed93-4e56-a0d0-39c887822b92",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        784,
+        352
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yTuLymciyW9HD3Al",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extract Message Data').item.json.senderId }}",
+        "contextWindowLength": 20
+      },
+      "id": "822f23e5-043e-4501-9085-74d44392a5f3",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        912,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/YOUR_INSTAGRAM_PAGE_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $('Extract Message Data').item.json.senderId }, message: { text: $json.output } }) }}",
+        "options": {}
+      },
+      "id": "33107ea3-3bc2-4a59-b495-f7a179c53d90",
+      "name": "Send Instagram Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        160
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "IXlsRD0vIbiFupsV",
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Instagram Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond Verification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 200": {
+      "main": [
+        [
+          {
+            "node": "Is Real User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Real User Message": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "SeamlessOps Support Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SeamlessOps Support Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Instagram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "SeamlessOps Support Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "SeamlessOps Support Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "acc53397-00d1-43d6-b74a-faf22b58f982",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7fc8abca9501f06369b01b3b596b344709f272a0871a2b73cec86f0c770a2861"
+  },
+  "nodeGroups": [],
+  "id": "WkbTZakUMxOos87U",
+  "tags": []
+}
